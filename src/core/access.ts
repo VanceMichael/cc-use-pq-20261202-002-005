@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {fail, id, object, choice, list, text, unique} from './input.js';
 
-const roles = ['registry', 'brand', 'plant', 'lab', 'warehouse', 'regulator'] as const;
+const roles = ['registry', 'brand', 'plant', 'lab', 'warehouse', 'regulator', 'carrier'] as const;
 export type Role = typeof roles[number];
 export interface Actor {
   id: string;

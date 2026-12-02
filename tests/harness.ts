@@ -19,6 +19,8 @@ const directory = {
   lab: {org:'mill',role:'lab'},
   warehouse: {org:'mill',role:'warehouse'},
   recipient: {org:'market',role:'warehouse'},
+  carrier: {org:'carrier-co',role:'carrier'},
+  carrier2: {org:'carrier-two',role:'carrier'},
   north: {org:'north-county',role:'regulator'},
   south: {org:'south-county',role:'regulator'},
   outside: {org:'other-brand',role:'brand'},

@@ -18,9 +18,26 @@ import type {Lot} from './plant/lots.js';
 import {recordInspection, releaseLot} from './plant/clearance.js';
 import {deviationDesk, deviationView, reportDeviation, reviewRemedy, submitRemedy} from './plant/deviations.js';
 import {addReceiver, receiverDirectory, suspendReceiver} from './market/receivers.js';
-import {cancelDispatch, dispatchStock, dispatchView, fileRecovery, signDispatch, stock} from './market/dispatch.js';
+import {cancelDispatch, dispatchStock, fileRecovery, signDispatch, stock} from './market/dispatch.js';
 import {liftHold, placeHold} from './market/holds.js';
 import {closeRecall, confirmContainment, raiseRecall, recallQueue, recallView} from './market/recall.js';
+import {
+  dispatchDesk,
+  temperatureCaseView,
+  temperatureQueue,
+  transportView,
+  waybillView,
+} from './market/coldchain.js';
+import {
+  openTempCase,
+  recordTempReinspection,
+  registerTransport,
+  reconfirmIntervals,
+  releaseTemperature,
+  returnTemperature,
+  supplementTransport,
+  verifyTemperature,
+} from './market/coldchainCommands.js';
 import {activity, agreementCapacity, caseDesk, publicLot, traceLot} from './market/trace.js';
 
 const routes: Routes = {
@@ -58,6 +75,43 @@ const routes: Routes = {
     'raise-recall': raiseRecall,
     'confirm-containment': confirmContainment,
     'close-recall': closeRecall,
+    // 第 005 题：配送温控缺段核查（签收后留置、材料核验、复检与再次判定）
+    'register-transport': registerTransport,
+    'record-transport': registerTransport,
+    'record-temperature': registerTransport,
+    'log-temperature': registerTransport,
+    'transport-record': registerTransport,
+    'register-temperature-log': registerTransport,
+    'supplement-transport': supplementTransport,
+    'file-temperature-record': supplementTransport,
+    'submit-transport': supplementTransport,
+    'submit-transport-record': supplementTransport,
+    'submit-temperature': supplementTransport,
+    'reconfirm-intervals': reconfirmIntervals,
+    'confirm-transport-intervals': reconfirmIntervals,
+    'open-temperature-case': openTempCase,
+    'open-temperature-review': openTempCase,
+    'create-temperature-case': openTempCase,
+    'register-temperature-case': openTempCase,
+    'retain-temperature': openTempCase,
+    'mark-temperature-pending': openTempCase,
+    'temperature-hold': openTempCase,
+    'verify-temperature': verifyTemperature,
+    'verify-transport': verifyTemperature,
+    'temperature-check': verifyTemperature,
+    'review-temperature': verifyTemperature,
+    'check-temperature-evidence': verifyTemperature,
+    'record-temp-reinspection': recordTempReinspection,
+    'record-temperature-inspection': recordTempReinspection,
+    'temperature-reinspection': recordTempReinspection,
+    'reinspect-temperature': recordTempReinspection,
+    'release-temperature': releaseTemperature,
+    'lift-temperature-hold': releaseTemperature,
+    'adjudicate-temperature': releaseTemperature,
+    'decide-temperature': releaseTemperature,
+    'return-temperature': returnTemperature,
+    'return-retained-stock': returnTemperature,
+    'file-temperature-return': returnTemperature,
   },
   queries: {
     party: (view, actor, key) => partyDetails(view, actor, id({key}, 'key')),
@@ -74,7 +128,22 @@ const routes: Routes = {
     deviation: (view, actor, key) => deviationView(view, actor, id({key}, 'key')),
     deviations: (view, actor) => deviationDesk(view, actor),
     receivers: (view, actor) => receiverDirectory(view, actor),
-    dispatch: (view, actor, key) => dispatchView(view, actor, id({key}, 'key')),
+    dispatch: (view, actor, key, _params, now) => dispatchDesk(view, actor, id({key}, 'key'), now),
+    'temperature-case': (view, actor, key, _params, now) =>
+      temperatureCaseView(view, actor, id({key}, 'key'), now),
+    temperature: (view, actor, key, _params, now) =>
+      temperatureCaseView(view, actor, id({key}, 'key'), now),
+    'temperature-review': (view, actor, key, _params, now) =>
+      temperatureCaseView(view, actor, id({key}, 'key'), now),
+    'cold-chain': (view, actor, key, _params, now) =>
+      temperatureCaseView(view, actor, id({key}, 'key'), now),
+    coldchain: (view, actor, key, _params, now) =>
+      temperatureCaseView(view, actor, id({key}, 'key'), now),
+    'temperature-cases': (view, actor) => temperatureQueue(view, actor),
+    'temperature-reviews': (view, actor) => temperatureQueue(view, actor),
+    'cold-chains': (view, actor) => temperatureQueue(view, actor),
+    transport: (view, actor, key) => transportView(view, actor, id({key}, 'key')),
+    waybill: (view, actor, key, _params, now) => waybillView(view, actor, id({key}, 'key'), now),
     recall: (view, actor, key) => recallView(view, actor, id({key}, 'key')),
     recalls: (view, actor) => recallQueue(view, actor),
     activity: (view, actor, _, params) => activity(view, actor, params.get('from'), params.get('until')),
@@ -84,7 +153,8 @@ const routes: Routes = {
       const {after, limit} = pageArguments(params);
       const events = view.activity(lot.id, after, limit + 1, actor.org).filter(
         row => row.kind.startsWith('lot.') || row.kind.startsWith('stock.') ||
-          row.kind.startsWith('deviation.') ||
+          row.kind.startsWith('deviation.') || row.kind.startsWith('temperature.') ||
+          row.kind.startsWith('transport.') ||
           ['distribution.dispatched', 'distribution.receipt-confirmed',
             'distribution.allocation-reverted', 'distribution.recovered'].includes(row.kind),
       );

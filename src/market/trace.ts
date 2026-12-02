@@ -14,6 +14,7 @@ import {dispatchView,stock} from './dispatch.js';
 import type {Dispatch} from './dispatch.js';
 import {activeHolds} from './holds.js';
 import {recallsFor} from './recallScope.js';
+import {casesForLot,temperatureQueue} from './coldchain.js';
 
 function qualification(view:View,lot:Lot,at:Instant) {
   try {
@@ -53,7 +54,7 @@ export function caseDesk(view:View,actor:Actor,at:Instant) {
         const inventory=stock(view,lot);
         return {lot:lot.id,revision:lot.revision,inventory:{...inventory,shippable:reason?0:inventory.shippable},reason};
       });
-    return {pendingReceipts:pending,ownStock};
+    return {pendingReceipts:pending,ownStock,temperatureCases:temperatureQueue(view,actor)};
   }
   const side=actor.role==='brand'?'brand':'plant';
   return view.all<Lot>('lot').filter(lot=>lot[side]===actor.org&&lot.disposition==='open')
@@ -85,6 +86,7 @@ export function traceLot(view:View,actor:Actor,lotId:string,at:Instant) {
     holds:activeHolds(view,lot.id),
     deviations:lotDeviations(view,lot.id),
     recalls:recallsFor(view,lot).map(({id,status})=>({id,status})),
+    temperatureCases:casesForLot(view,lot.id),
   };
 }
 
